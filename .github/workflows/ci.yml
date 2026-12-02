@@ -60,7 +60,7 @@ jobs:
         run: docker build -t "$IMAGE:$GITHUB_SHA" frontend
       - name: Publikacja
         run: docker push "$IMAGE:$GITHUB_SHA"
-  
+
   build-log:
     needs: test
     runs-on: ubuntu-24.04
@@ -77,9 +77,9 @@ jobs:
         run: docker build -t "$IMAGE:$GITHUB_SHA" log
       - name: Publikacja
         run: docker push "$IMAGE:$GITHUB_SHA"
-  
+
   verify:
-    needs: [build-and-push, build-frontend] 
+    needs: [build-and-push, build-frontend, build-log]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -93,10 +93,11 @@ jobs:
         run: |
           echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-backend:$GITHUB_SHA" >> "$GITHUB_ENV"
           echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-frontend:$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "LOG_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-log:$GITHUB_SHA" >> "$GITHUB_ENV"
       - name: Logowanie do GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - name: Pobranie obrazu z rejestru
-        run: docker compose pull backend frontend
+      - name: Pobranie obrazów z rejestru
+        run: docker compose pull backend frontend log
       - name: Uruchomienie całego projektu
         run: docker compose up -d --wait
       - name: Test dymny - zapytania przez frontend, jak z przeglądarki
@@ -108,10 +109,10 @@ jobs:
           curl --fail -sS http://localhost:8080/
       - name: Usługa log zapisała próbę
         run: |
-          docker compose logs log | grep "'hash_prefix': '7c4a8'"      - name: Logi przy błędzie
-      -name: Logi przy błędzie
+          docker compose logs log | grep "'hash_prefix': '7c4a8'"
+      - name: Logi przy błędzie
         if: failure()
-        run: docker compose logs 
+        run: docker compose logs
 
   promote:
     needs: verify
@@ -135,3 +136,4 @@ jobs:
           docker pull "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-log:$GITHUB_SHA"
           docker tag "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-log:$GITHUB_SHA" "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-log:latest"
           docker push "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-log:latest"
+
